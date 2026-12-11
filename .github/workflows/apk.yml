@@ -15,6 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Buscar la carpeta del proyecto
+        run: |
+          f=$(find . -name package.json -not -path '*/node_modules/*' | head -1)
+          if [ -z "$f" ]; then echo "No se encontró package.json en el repositorio"; exit 1; fi
+          echo "APP_DIR=$(dirname "$f")" >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -25,34 +31,38 @@ jobs:
           java-version: 17
 
       - name: Instalar dependencias
+        working-directory: ${{ env.APP_DIR }}
         run: npm install
 
       - name: Crear proyecto Android
+        working-directory: ${{ env.APP_DIR }}
         run: npx cap add android
 
       - name: App en vertical
+        working-directory: ${{ env.APP_DIR }}
         run: sed -i 's/<activity/<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
 
       - name: Sincronizar
+        working-directory: ${{ env.APP_DIR }}
         run: npx cap sync android
 
       - name: Compilar APK
-        working-directory: android
+        working-directory: ${{ env.APP_DIR }}/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
       - name: Renombrar APK
+        working-directory: ${{ env.APP_DIR }}
         run: cp android/app/build/outputs/apk/debug/app-debug.apk pizarra-jugadas.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: pizarra-jugadas-apk
-          path: pizarra-jugadas.apk
+          path: ${{ env.APP_DIR }}/pizarra-jugadas.apk
 
       - name: Publicar en Releases (solo con tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: pizarra-jugadas.apk
-
+          files: ${{ env.APP_DIR }}/pizarra-jugadas.apk
