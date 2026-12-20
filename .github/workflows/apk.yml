@@ -69,6 +69,16 @@ jobs:
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "../pizarra-jugadas-v$APP_VER.apk"
 
+      - name: Firmar con la clave fija y mostrar la huella
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+          APK="pizarra-jugadas-v$APP_VER.apk"
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | tail -2
+          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey "$APK"
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "SHA-256|verifies"
+
       - uses: actions/upload-artifact@v4
         with:
           name: pizarra-jugadas-v${{ env.APP_VER }}
